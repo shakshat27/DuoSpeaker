@@ -61,7 +61,8 @@ It doesn't start with Windows.
 
 - **The phone can't connect:** check that both are on the same WiFi, and that Windows Firewall allows Python on private networks (port 8765).
 - **You hear an echo:** run **Match timing with beeps**, then adjust **Fine-tune timing**.
-- **The sound crackles or cuts out:** raise **Buffer**.
+- **The phone stutters or goes silent:** put it on 5 GHz WiFi, or move closer to the router. 2.4 GHz is often too crowded.
+- **It still crackles now and then:** raise **Buffer**.
 - **The beeps aren't heard:** turn both devices up, put them close together, and keep the room quiet.
 - **The laptop is silent after a crash:** run `.venv\Scripts\python duo.py --restore` to get your normal speakers back.
 

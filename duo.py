@@ -483,9 +483,17 @@ class Server:
             self.phones[ws] = req.remote
             print(f"Phone connected ({req.remote})")
 
+            # Bad WiFi: keep little in the pipe and never send sound that would arrive too late to play,
+            # so the phone is back in sync as soon as the connection is.
+            req.transport.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+            req.transport.set_write_buffer_limits(high=8192)
+
             async def pump():
                 while True:
-                    await ws.send_bytes(await q.get())
+                    msg = await q.get()
+                    idx, epoch, delay = struct.unpack_from("<ddd", msg)
+                    if now() - (epoch + idx / SR) < delay - 0.08:
+                        await ws.send_bytes(msg)
 
             task = asyncio.create_task(pump())
         await self.tell(self.state())
@@ -506,6 +514,8 @@ class Server:
                 elif d["t"] == "status" and not remote:
                     self.status = str(d["text"])[:200]
                     self.stats = d.get("stats", {})
+                    if "arriving late" in self.status and self.stats.get("rtt", 0) > 40:
+                        self.status = "The phone's WiFi is weak. Use 5 GHz or move closer to the router."
                     await self.tell(self.state())
                 elif d["t"] == "media":
                     self.media.command(d["cmd"], float(d.get("pos", 0)))
