@@ -660,6 +660,15 @@ def lan_ip():
         s.close()
 
 
+def port_taken(port):
+    with socket.socket() as s:
+        try:
+            s.bind(("0.0.0.0", port))
+        except OSError:
+            return True
+    return False
+
+
 def main():
     st = load_state()
     ap = argparse.ArgumentParser()
@@ -678,15 +687,19 @@ def main():
     ap.add_argument("--cal-loopback", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     token = st.get("token") or secrets.token_urlsafe(9)
-    probe = socket.socket()
-    try:
-        probe.bind(("0.0.0.0", args.port))
-    except OSError:
-        if args.open and not (args.restore or args.unregister):
-            open_window(control_url(args.port, token))
-        sys.exit(0 if WINDOWLESS else "DuoSpeaker is already running (or its port is taken).")
-    finally:
-        probe.close()
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.CreateMutexW.restype = ctypes.c_void_p
+    only = ctypes.c_void_p(kernel.CreateMutexW(None, False, "DuoSpeakerRunning"))  # held until this process ends
+    for _ in range(60):
+        if port_taken(args.port):
+            if args.open and not (args.restore or args.unregister):
+                open_window(control_url(args.port, token))
+            sys.exit(0 if WINDOWLESS else "DuoSpeaker is already running (or its port is taken).")
+        # A copy that was just turned off may still be putting the speakers back: let it finish first.
+        if kernel.WaitForSingleObject(only, 250) != 0x102:
+            break
+    else:
+        sys.exit("Another copy of DuoSpeaker is stuck. End pythonw in Task Manager and try again.")
     if WINDOWLESS:
         sys.stdout = sys.stderr = open(HERE / "duo.log", "w", encoding="utf-8", buffering=1)
     else:
