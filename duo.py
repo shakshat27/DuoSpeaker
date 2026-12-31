@@ -6,7 +6,7 @@ apps -> virtual speaker -> loopback capture -> numbered samples
 Both ends compute "which sample should be audible right now" from one clock
 (this process's perf_counter) and nudge their playback rate to stay on it.
 """
-import argparse, asyncio, ctypes, hashlib, hmac, io, json, re, secrets, socket, struct, sys, threading, time, webbrowser, winreg
+import argparse, asyncio, ctypes, hashlib, hmac, io, json, re, secrets, socket, struct, sys, threading, time, winreg
 from pathlib import Path
 
 import comtypes
@@ -19,6 +19,7 @@ from aiohttp import WSMsgType, web
 from pycaw.pycaw import AudioUtilities, ERole
 
 import rawmic
+from desktop import ICON, Tray, brand_shortcut, open_window
 from nowplaying import NowPlaying
 
 SR = 48000
@@ -538,7 +539,10 @@ class Server:
             lambda: asyncio.ensure_future(self.tell(self.state())))
         self.media.start()
         if self.args.open:
-            webbrowser.open(control_url(port, self.token))
+            open_window(control_url(port, self.token))
+        tray = Tray(lambda: open_window(control_url(port, self.token)),
+                    lambda: self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self.power(False))))
+        tray.start()
         try:
             while not self.quit.is_set():
                 try:
@@ -552,6 +556,7 @@ class Server:
                     e = self.eng
                     print(f"laptop err {e.err / SR * 1000:+.2f} ms, jumps {e.jumps}, underruns {e.underruns}")
         finally:
+            tray.stop()
             await runner.cleanup()
 
 
@@ -624,10 +629,13 @@ def register():
         with winreg.CreateKey(k, r"shell\open\command") as c:
             winreg.SetValueEx(c, "", 0, winreg.REG_SZ, f'"{exe}" "{script}" --no-open')
     shell = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
-    link = shell.CreateShortcut(str(Path(shell.SpecialFolders("Programs")) / "DuoSpeaker.lnk"))
+    path = Path(shell.SpecialFolders("Programs")) / "DuoSpeaker.lnk"
+    link = shell.CreateShortcut(str(path))
     link.TargetPath, link.Arguments, link.WorkingDirectory = exe, f'"{script}"', str(HERE)
+    link.IconLocation = f"{ICON},0"
     link.Description = "Play this laptop's sound on your phone too"
     link.Save()
+    brand_shortcut(path)
 
 
 def unregister():
@@ -675,7 +683,7 @@ def main():
         probe.bind(("0.0.0.0", args.port))
     except OSError:
         if args.open and not (args.restore or args.unregister):
-            webbrowser.open(control_url(args.port, token))
+            open_window(control_url(args.port, token))
         sys.exit(0 if WINDOWLESS else "DuoSpeaker is already running (or its port is taken).")
     finally:
         probe.close()

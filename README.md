@@ -25,8 +25,8 @@ The laptop has the same controls, side by side:
 
 ## Set up
 
-1. Run `start.bat`. The first run installs what it needs, then opens the control page.
-2. Scan the page's QR code with your phone and install the app. Android will ask you to allow installs from your browser.
+1. Download this project (**Code**, then **Download ZIP**), unzip it and run `start.bat`. The first run installs what it needs, then opens DuoSpeaker.
+2. Scan the QR code with your phone and install the app. Android will ask you to allow installs from your browser. You can also get the APK from [Releases](https://github.com/shakshat27/DuoSpeaker/releases/latest).
 3. On the same phone page, tap **Open in the app** to pair.
 4. Put the phone beside the laptop and tap **Match timing with beeps** on the Room page.
 
@@ -34,11 +34,21 @@ DuoSpeaker looks for speakers called "Speakers (Realtek". If yours have another 
 
 While it runs, DuoSpeaker makes the virtual speaker your Windows output. Off puts your own speakers back. It also adds a Start menu shortcut and a `duospeaker:` link so the page can start it again; `.venv\Scripts\python duo.py --unregister` removes both.
 
+## Open and close it on Windows
+
+- **Open:** search for **DuoSpeaker** in the Start menu. It opens in its own window (or a browser tab, if your default browser isn't Chrome, Edge, Brave or Vivaldi).
+- **While it runs:** there's an icon near the clock. You may find it under the **^** arrow. Click it for the window, or right-click for **Turn off**.
+- **Close:** use the **On** switch or **Turn off** on the icon. Closing the window alone leaves the sound playing.
+
+To keep it on the taskbar, right-click its icon there while the window is open and choose **Pin to taskbar**.
+
+It doesn't start with Windows.
+
 ## Using it
 
 | Control | What it does |
 |---|---|
-| **On / Off** | Off ends the laptop program. Turn it back on from the laptop page or the Start menu. |
+| **On / Off** | Off ends the laptop program. Turn it back on from the laptop window or the Start menu. |
 | **Room map** | Drag either device around you. Drop one on the other, or tap **Side by side**, for both to play everything. |
 | **Surround strength** | How different the two speakers sound from each other. |
 | **Volume** | Your Windows volume. Phone and laptop also have their own sliders on the Room page. |
