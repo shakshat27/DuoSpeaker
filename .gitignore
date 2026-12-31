@@ -1,0 +1,11 @@
+# Private to each install
+state.json
+signing.jks
+duo.log
+
+# Tools and build output
+.venv/
+.tools/
+android/out/
+__pycache__/
+*.idsig

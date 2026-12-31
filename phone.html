@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DuoSpeaker</title>
+<style>
+/* Material 3 Expressive on true black. These colours are the fallback until a phone's Material You theme arrives (see useTheme).
+   Only the song's wave moves by itself, and only while music plays with the page on screen. */
+:root{color-scheme:dark;--h:172;--s:32%;--bg:#000;--card:hsl(var(--h) calc(var(--s)*.6) 9%);--tonal:hsl(var(--h) var(--s) 19%);
+--dim:hsl(var(--h) 14% 72%);--text:hsl(var(--h) 24% 95%);--accent:hsl(var(--h) calc(var(--s) + 40%) 78%);--on:hsl(var(--h) 60% 10%);
+--third:hsl(calc(var(--h) + 65) calc(var(--s) + 34%) 82%);--onthird:hsl(calc(var(--h) + 65) 50% 12%);--spring:.35s cubic-bezier(.3,1.7,.5,1)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.4 "Google Sans",Roboto,system-ui,sans-serif}
+header{padding:14px 22px 0;width:100%;max-width:1000px;margin:0 auto}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+h1{font-size:24px;line-height:1.2;margin:0}
+#status{margin:2px 0 0;color:var(--dim);font-size:14px;min-height:20px}
+#pager{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+#pager::-webkit-scrollbar{display:none}
+.page{scrollbar-width:thin;scrollbar-color:var(--tonal) transparent;flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:14px 20px 16px;display:flex;flex-direction:column;gap:18px}
+button,a.b{font:inherit;font-weight:600;border:0;border-radius:28px;padding:15px 18px;min-height:56px;background:var(--tonal);color:var(--text);text-align:center;text-decoration:none;cursor:pointer;transition:border-radius var(--spring),flex-grow var(--spring),background .2s}
+button:active,a.b:active{border-radius:14px}
+button.main{background:var(--accent);color:var(--on);font-size:18px}
+button:disabled,input:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;display:block}
+.sw{padding:0;min-height:48px;background:none;display:flex;align-items:center;flex:none}
+.sw i{width:56px;height:34px;border-radius:99px;background:var(--tonal);display:flex;align-items:center;padding:0 9px;transition:background .2s}
+.sw u{width:16px;height:16px;border-radius:50%;background:var(--dim);display:grid;place-items:center;transition:transform var(--spring),width .2s,height .2s}
+.sw svg{width:18px;height:18px;fill:none;stroke-width:3;opacity:0;color:var(--accent)}
+.sw[aria-checked=true] i{background:var(--accent);padding:0 4px}
+.sw[aria-checked=true] u{width:26px;height:26px;background:var(--on);transform:translateX(22px)}
+.sw[aria-checked=true] svg{opacity:1}
+#power{gap:10px}
+#cover{align-self:center;width:min(100%,clamp(150px,calc(100dvh - 585px),440px));aspect-ratio:1;border-radius:44px;background:var(--card);display:grid;place-items:center;overflow:hidden;color:var(--accent);flex:none;transition:border-radius .5s,transform var(--spring)}
+.paused #cover{transform:scale(.93);border-radius:50%}
+#cover:has(img:not([hidden])) b{visibility:hidden}
+#cover img{width:100%;height:100%;object-fit:cover;grid-area:1/1}
+#cover b{grid-area:1/1;width:46%;aspect-ratio:1;background:var(--accent);color:var(--on);display:grid;place-items:center}
+#cover svg{width:44%;height:44%}
+#title{font-size:25px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#artist{color:var(--dim);margin-top:2px}
+.keys{display:flex;gap:8px;height:84px;flex:none}
+.keys button{flex:1;height:100%;padding:0;border-radius:42px;display:grid;place-items:center}
+.keys button svg{width:32px;height:32px}
+.keys #pp{flex:1.7;background:var(--accent);color:var(--on);border-radius:42px}
+.keys #pp svg{width:40px;height:40px}
+body:not(.paused) .keys #pp{border-radius:26px}
+.keys button:active,.keys #pp:active{border-radius:16px!important;flex-grow:2.1}
+label{display:flex;justify-content:space-between;margin-bottom:6px;font-weight:500}
+output,.times{font-variant-numeric:tabular-nums}
+.times{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
+/* Expressive slider: thick track, bar handle, gap either side of it */
+input[type=range]{--t:30px;--x:calc(3px + var(--p,0)*(100% - 6px));-webkit-appearance:none;appearance:none;display:block;width:100%;height:calc(var(--t) + 14px);margin:0;background:none;touch-action:pan-y;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:var(--t);border-radius:calc(var(--t)*.36);background:linear-gradient(90deg,var(--accent) calc(var(--x) - 8px),transparent 0 calc(var(--x) + 8px),var(--tonal) 0)}
+input[type=range]::-moz-range-track{height:var(--t);border-radius:calc(var(--t)*.36);background:linear-gradient(90deg,var(--accent) calc(var(--x) - 8px),transparent 0 calc(var(--x) + 8px),var(--tonal) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:calc(var(--t) + 12px);margin-top:-6px;border-radius:3px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{border:0;width:6px;height:calc(var(--t) + 12px);border-radius:3px;background:var(--accent)}
+#volume{--t:46px}
+#phone{--accent:var(--third)}
+#wave{position:relative;height:36px}
+#wave>i{position:absolute;left:0;top:12px;height:12px;overflow:hidden;width:max(0px,calc(3px + var(--p,0)*(100% - 6px) - 8px))}
+/* The wave keeps travelling while music plays. Only a transform moves, which the graphics chip does cheaply. */
+#wave>i::before{content:"";position:absolute;inset:0 0 0 -28px;background:var(--accent);animation:swim .9s linear infinite;-webkit-mask:var(--m) 0 0/28px 12px repeat-x;mask:var(--m) 0 0/28px 12px repeat-x;
+--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 12'%3E%3Cpath d='M-14 6Q-7-3 0 6T14 6T28 6T42 6' fill='none' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E")}
+@keyframes swim{to{transform:translateX(28px)}}
+.paused #wave>i::before{animation:none;-webkit-mask:none;mask:none;top:4px;bottom:4px;border-radius:4px}
+#wave::after{content:"";position:absolute;height:4px;right:0;left:calc(3px + var(--p,0)*(100% - 6px) + 8px);top:16px;height:4px;border-radius:4px;background:var(--tonal)}
+#wave input{--t:22px;position:relative;z-index:1}
+#wave input::-webkit-slider-runnable-track{background:none}
+#wave input::-moz-range-track{background:none}
+#wave input::-webkit-slider-thumb{height:28px;margin-top:-3px}
+p{margin:4px 0 0;color:var(--dim);font-size:14px}
+/* Grouped cards: big outer corners, small inner ones */
+.group{display:grid;gap:3px;flex:none}
+.group>*{background:var(--card);border-radius:8px;padding:16px 18px}
+.group>:first-child,.group>[hidden]+*{border-top-left-radius:28px;border-top-right-radius:28px}
+.group>:last-child{border-bottom-left-radius:28px;border-bottom-right-radius:28px}
+#map{position:relative;align-self:center;width:min(100%,44dvh);min-width:250px;aspect-ratio:1;border-radius:44px;background:var(--card);flex:none}
+#ring{position:absolute;inset:19%;background:color-mix(in srgb,var(--tonal) 55%,var(--card))}
+#you,.dev{position:absolute;transform:translate(-50%,-50%);font-size:13px;display:grid;justify-items:center;gap:3px}
+#you{left:50%;top:50%;color:var(--dim)}
+.dev,.dev:active{padding:0;min-height:0;background:none;font-weight:600;touch-action:none;user-select:none;cursor:grab;transition:left var(--spring),top var(--spring)}
+.dev.drag{transition:none;cursor:grabbing;z-index:2}
+.dev span{width:66px;height:66px;display:grid;place-items:center;background:var(--accent);color:var(--on);transition:transform var(--spring)}
+.dev.drag span{transform:scale(1.15) rotate(18deg)}
+#dphone span{background:var(--third);color:var(--onthird)}
+.two{display:flex;gap:6px}
+.two button{flex:1;border-radius:28px 10px 10px 28px}.two button+button{border-radius:10px 28px 28px 10px}
+.two button:active{flex-grow:1.25}
+#app{display:grid;gap:8px}
+#pair{display:none;gap:18px;align-items:center;background:var(--card);border-radius:28px;padding:16px}
+.pc.nophone:not(.app) #pair{display:flex}
+#pair img{width:130px;height:130px;border-radius:16px;background:#fff;flex:none}
+.pc #go,.pc video{display:none}
+nav{display:flex;gap:6px;align-self:center;background:var(--card);border-radius:99px;padding:6px;margin-top:6px}
+nav button{display:flex;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:99px;background:none;color:var(--dim)}
+nav button[aria-current=true]{background:var(--tonal);color:var(--accent);padding:0 28px}
+nav svg{width:22px;height:22px}
+footer{text-align:center;font-size:13px;color:var(--dim);padding:4px 16px calc(6px + env(safe-area-inset-bottom))}
+footer a{color:var(--text);text-underline-offset:3px;display:inline-block;padding:4px 0}
+video{position:fixed;width:2px;height:2px;opacity:.01;bottom:0;right:0;pointer-events:none}
+@media(min-width:820px){nav{display:none}#pager{width:100%;max-width:1000px;margin:0 auto;overflow:hidden}.page{flex-basis:50%}}
+@media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+</style></head><body class="paused">
+<header><div class="row"><h1>DuoSpeaker</h1>
+<button id="power" class="sw" role="switch" aria-checked="true" aria-label="DuoSpeaker on or off" disabled><i><u><svg viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></u></i><b>On</b></button></div>
+<p id="status" role="status">Tap start to play the laptop's sound here.</p></header>
+<main id="pager">
+<section class="page" aria-label="Player">
+<div id="pair"><img id="qr" alt="QR code that opens DuoSpeaker on your phone"><p>Scan this with your phone on the same WiFi to play there too.</p></div>
+<button id="go" class="main">Start</button>
+<div id="cover"><b class="cookie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V6l9-2v11"/><circle cx="7.500" cy="17" r="2.500"/><circle cx="16.500" cy="15" r="2.500"/></svg></b><img id="art" alt="" hidden></div>
+<div><div id="title">Nothing playing</div><div id="artist">Play something on the laptop</div></div>
+<div id="seekbox"><div id="wave"><i></i><input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="Song position"></div><div class="times"><span id="tpos">0:00</span><span id="tdur">0:00</span></div></div>
+<div class="keys"><button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6.500v11M18 6.500v11L10 12z"/></svg></button>
+<button id="pp" aria-label="Play"><svg viewBox="0 0 24 24"><path id="ppi" d="M8 5.500v13L18.500 12z"/></svg></button>
+<button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 6.500v11M6 6.500v11L14 12z"/></svg></button></div>
+<div><label for="volume">Volume <output id="volumev"></output></label><input id="volume" type="range" min="0" max="100"></div>
+<section id="app" hidden><a class="b" id="open">Open in the app</a><a class="b" id="get">Install the Android app</a><p>The app is easier on the battery than this page. Install it first, then tap Open in the app.</p></section>
+</section>
+<section class="page" aria-label="Room">
+<div id="map" role="group" aria-label="Where the speakers are"><div id="ring" class="cookie"></div>
+<div id="you"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.500"/><path d="M5 19c0-3 3.500-4.500 7-4.500s7 1.500 7 4.500z"/></svg>You</div>
+<button class="dev" id="dlaptop" aria-label="Laptop. Use the arrow keys to move it, Enter to put both together."><span class="cookie"><svg viewBox="0 0 24 24" fill="none" style="fill:none;stroke-width:2.200"><rect x="5" y="5.500" width="14" height="10" rx="1.500"/><path d="M2.500 18.500h19"/></svg></span>Laptop</button>
+<button class="dev" id="dphone" aria-label="Phone. Use the arrow keys to move it, Enter to put both together."><span class="clover"><svg viewBox="0 0 24 24" style="fill:none;stroke-width:2.200"><rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 17.800h2"/></svg></span>Phone</button></div>
+<div><p id="placehint" aria-live="polite" style="text-align:center;margin:0 0 12px"></p>
+<div class="two"><button id="swap">Swap places</button><button id="join">Side by side</button></div></div>
+<div class="group">
+<div id="widthbox"><label for="width">Surround strength <output id="widthv"></output></label><input id="width" type="range" min="0" max="100" step="5"></div>
+<div><label for="phone">Phone volume <output id="phonev"></output></label><input id="phone" type="range" min="0" max="100"></div>
+<div><label for="laptop">Laptop volume <output id="laptopv"></output></label><input id="laptop" type="range" min="0" max="100"></div></div>
+<div class="group">
+<div><button id="cal" style="width:100%" disabled>Match timing with beeps</button><p>Put the phone beside the laptop, both turned up. The music stops for about 5 seconds while the laptop's microphone listens.</p></div>
+<div><label for="trim">Fine-tune timing <output id="trimv"></output></label><input id="trim" type="range" min="-300" max="300"><p>Hear an echo? Slide until it's gone. Right makes the phone play earlier.</p></div>
+<div><label for="delay">Buffer <output id="delayv"></output></label><input id="delay" type="range" min="100" max="800" step="20"><p>Raise it if the sound crackles. Lower it if video looks out of sync.</p></div></div>
+<div class="group" id="phoneonly" hidden>
+<div class="row"><div>Keep playing in the background<p>Off: the app closes when you leave it or the screen turns off.</p></div><button id="bg" class="sw" role="switch" aria-checked="false" aria-label="Keep playing in the background"><i><u><svg viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></u></i></button></div>
+<div><button id="here" style="width:100%"></button></div></div>
+<p id="detail"></p>
+</section></main>
+<nav aria-label="Pages"><button id="t0" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13L18.500 12z"/></svg>Player</button><button id="t1"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke-width:2.200"><path d="M4 11l8-6.500L20 11v8.500H4z"/><circle cx="12" cy="14" r="2"/></svg>Room</button></nav>
+<footer>Made with <span role="img" aria-label="love">❤️</span> by <a href="https://github.com/shakshat27" target="_blank" rel="noopener">Akshat Sharma</a></footer>
+<video id="awake" src="/keepawake.mp4" loop playsinline preload="none"></video>
+<script>
+const $=id=>document.getElementById(id), SR=48000, N=1<<18, M=N-1;
+const L=new Float32Array(N), R=new Float32Array(N);
+let head=0, epoch=null, delay=.3, rp=null, err=0, latest=0;
+let ws, ctx, node, running=false, pings=[], clock=null, ctxMap=null, maps=[], under=0, jumps=0, calibrating=false, trim=0;
+const PC=new URLSearchParams(location.search).has('pc');
+const perf=()=>performance.now();
+const say=t=>$('status').textContent=t;
+
+{const q=new URLSearchParams(location.search);document.body.classList.toggle('app',q.has('app'));
+ if(!PC&&/Android/.test(navigator.userAgent)){$('app').hidden=false;$('get').href='/app.apk?k='+encodeURIComponent(q.get('k'));
+  $('open').href=`duospeaker://pair?h=${location.hostname}&p=${location.port}&k=${encodeURIComponent(q.get('k'))}`}}
+document.body.classList.toggle('pc',PC); if(PC)$('qr').src='/qr.svg'+location.search;
+
+// Every control is a view of the laptop app's settings: send changes, show whatever comes back.
+const pct=v=>Math.round(v)+'%', ms=v=>Math.round(v)+' ms', held={};
+const SLIDERS={trim:[1,v=>(v>0?'+':'')+ms(v)],delay:[1,ms],width:[100,pct],phone:[100,pct],laptop:[100,pct],volume:[100,pct]};
+const paint=e=>{const p=(e.value-e.min)/(e.max-e.min||1);(e.id==='seek'?$('wave'):e).style.setProperty('--p',p)};
+document.addEventListener('input',e=>paint(e.target));
+// Material's scalloped shapes
+function shape(cls,n,a){let p=[];for(let i=0;i<120;i++){const t=i/120*2*Math.PI,r=50*(1+a*Math.cos(n*t))/(1+a);p.push((50+r*Math.sin(t)).toFixed(2)+'% '+(50-r*Math.cos(t)).toFixed(2)+'%')}
+  document.querySelectorAll(cls).forEach(e=>e.style.clipPath='polygon('+p.join()+')')}
+shape('.cookie',12,.045);shape('.clover',4,.1);
+const send=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
+for(const [k,[scale,fmt]] of Object.entries(SLIDERS))$(k).oninput=e=>{held[k]=perf();
+  $(k+'v').textContent=fmt(+e.target.value);if(k==='trim')trim=+e.target.value;send({t:'set',v:{[k]:e.target.value/scale}})};
+const APP=document.body.classList.contains('app'), CANSTART=PC&&!APP;
+const OFF=CANSTART?'Off. Nothing is running; sound plays normally on this laptop.':'Off. Turn it on from the laptop.';
+const MUTED='The laptop speakers are muted in Windows. Switch off and on here to unmute.';
+let asleep=false, last=null, on=true, isOff=false, startedAt=0;
+function showPower(v,text){on=v;$('power').setAttribute('aria-checked',v);$('power').lastChild.textContent=text||(v?'On':'Off')}
+$('power').onclick=()=>{ if(on)return send({t:'power',on:false});
+  startedAt=perf();showPower(false,'Starting');$('power').disabled=true;say('Starting…');location.href='duospeaker:start';setTimeout(connect,1200)};
+function setOff(){isOff=true;showPower(false);$('power').disabled=!CANSTART;say(OFF);
+  document.querySelectorAll('main input').forEach(e=>e.disabled=true);onMedia(null)}
+function pcStatus(){if(PC&&last&&!isOff&&ws.readyState===1&&!last.busy&&perf()>holdUntil)
+  say(last.muted?MUTED:last.phones?(APP?'':'Phone: ')+(last.status||'connected'):APP?'Not playing on this phone.':'No phone connected.')}
+if(PC)setInterval(pcStatus,1000);
+function onState(d){
+  last=d;isOff=false;{const mine=phoneTheme();useTheme(mine||d.theme);
+    if(mine&&Object.keys(mine).some(k=>mine[k]!==(d.theme||{})[k]))send({t:'set',v:{theme:mine}})}
+  startedAt=0;showPower(true);$('power').disabled=d.busy;
+  document.querySelectorAll('main input').forEach(e=>{if(e.id!=='seek')e.disabled=false});
+  for(const [k,[scale,fmt]] of Object.entries(SLIDERS)){if(perf()-(held[k]||-1e4)<600)continue; // don't fight a drag
+    $(k).value=d[k]*scale;paint($(k));$(k+'v').textContent=fmt(d[k]*scale)}
+  trim=d.trim; place=d.place;showMix();
+  if(calibrating!==d.busy){calibrating=d.busy;if(d.busy){holdUntil=0;say('Beeping. Keep quiet for 5 seconds…')}}
+  $('cal').disabled=d.busy||!d.on||(PC&&!d.phones);
+  if(PC){document.body.classList.toggle('nophone',!d.phones);pcStatus()}
+}
+const HINT={together:'Side by side: both play everything. Loudest.',
+  left:'Phone plays the left side, laptop the right.',right:'Phone plays the right side, laptop the left.',
+  behind:'Laptop plays the music, phone fills in the room behind you.',
+  front:'Phone plays the music, laptop fills in the room behind you.'};
+const OPP={left:'right',right:'left',front:'behind',behind:'front',together:'together'};
+const SPOT={front:[50,15],behind:[50,85],left:[15,50],right:[85,50]};
+const DEV={phone:$('dphone'),laptop:$('dlaptop')};
+let place='together';
+const spots=p=>p==='together'?{laptop:[34,15],phone:[66,15]}:{phone:SPOT[p],laptop:SPOT[OPP[p]]};
+function showMix(){const s=spots(place);for(const k in DEV)if(!DEV[k].classList.contains('drag')){DEV[k].style.left=s[k][0]+'%';DEV[k].style.top=s[k][1]+'%'}
+  $('placehint').textContent=HINT[place];$('widthbox').hidden=$('swap').disabled=place==='together';$('join').disabled=place==='together'}
+function setPlace(p){if(isOff)return showMix();place=p;showMix();send({t:'set',v:{place:p}})}
+$('swap').onclick=()=>setPlace(OPP[place]);$('join').onclick=()=>setPlace('together');
+for(const [k,el] of Object.entries(DEV)){
+  const other=k==='phone'?'laptop':'phone', put=side=>setPlace(k==='phone'?side:OPP[side]);
+  let from=null, at=null;
+  const pos=e=>{const b=$('map').getBoundingClientRect();return [(e.clientX-b.left)/b.width*100,(e.clientY-b.top)/b.height*100].map(v=>Math.max(8,Math.min(92,v)))};
+  el.onpointerdown=e=>{if(isOff)return;el.setPointerCapture(e.pointerId);from=at=pos(e);el.classList.add('drag')};
+  el.onpointermove=e=>{if(!from)return;at=pos(e);el.style.left=at[0]+'%';el.style.top=at[1]+'%'};
+  el.onpointercancel=()=>{from=null;el.classList.remove('drag');showMix()};
+  el.onpointerup=()=>{if(!from)return;const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]), moved=d(from,at);
+    from=null;el.classList.remove('drag');
+    if(moved<10)return showMix();
+    if(d(at,spots(place)[other])<24)return setPlace('together');
+    const x=at[0]-50,y=at[1]-50;put(Math.abs(x)>Math.abs(y)?(x<0?'left':'right'):(y<0?'front':'behind'))};
+  el.onkeydown=e=>{const s={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'front',ArrowDown:'behind'}[e.key];
+    if(s){e.preventDefault();put(s)}else if(e.key==='Enter'){e.preventDefault();setPlace('together')}};
+}
+showMix();
+
+// Swipe or tap between the two pages
+const pager=$('pager'), tabs=[$('t0'),$('t1')];
+tabs.forEach((t,i)=>t.onclick=()=>pager.scrollTo({left:i*pager.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}));
+pager.onscroll=()=>{const n=Math.round(pager.scrollLeft/pager.clientWidth);tabs.forEach((t,i)=>t.setAttribute('aria-current',i===n))};
+
+// What the laptop is playing
+let now=null, nowAt=0;
+const clockText=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+const songPos=()=>now?Math.min(now.dur||1e9,now.pos+(now.playing?(perf()-nowAt)/1000:0)):0;
+function tick(){if(perf()-(held.seek||-1e4)<900)return;const p=songPos();$('seek').value=p;paint($('seek'));$('tpos').textContent=clockText(p)}
+function onMedia(n){
+  const cover=now&&now.art; now=n;nowAt=perf();
+  $('title').textContent=n?n.title||'Unknown title':'Nothing playing';$('artist').textContent=n?n.artist:'Play something on the laptop';
+  $('seekbox').hidden=!n||!n.dur;$('seek').disabled=!n||!n.seek;$('seek').max=n?Math.max(1,Math.floor(n.dur)):1;$('tdur').textContent=clockText(n?n.dur:0);
+  $('pp').disabled=!n;$('prev').disabled=!n||!n.prev;$('next').disabled=!n||!n.next;
+  document.body.classList.toggle('paused',!n||!n.playing);$('ppi').setAttribute('d',n&&n.playing?'M7.500 6h2v12h-2zM14.500 6h2v12h-2z':'M8 5.500v13L18.500 12z');$('pp').setAttribute('aria-label',n&&n.playing?'Pause':'Play');
+  if(!n||!n.art){$('art').hidden=true;$('art').removeAttribute('src')}
+  else if(n.art!==cover||$('art').hidden)$('art').src='/art?v='+n.art+'&k='+encodeURIComponent(new URLSearchParams(location.search).get('k'));
+  tick();
+}
+$('art').onload=()=>{$('art').hidden=false};$('art').onerror=()=>{$('art').hidden=true};
+// Colours come from the phone's Material You theme; the laptop remembers them so its page matches.
+let themed='';
+function useTheme(t){const s=JSON.stringify(t||{});if(s===themed)return;themed=s;
+  for(const [k,v] of Object.entries(t||{}))document.documentElement.style.setProperty('--'+k,v)}
+function phoneTheme(){const s=window.Duo&&Duo.theme&&Duo.theme();return s?JSON.parse(s):null}
+const cmd=(c,pos=0)=>send({t:'media',cmd:c,pos});
+$('pp').onclick=()=>cmd(now&&now.playing?'pause':'play');$('prev').onclick=()=>cmd('prev');$('next').onclick=()=>cmd('next');
+$('seek').oninput=e=>{held.seek=perf();$('tpos').textContent=clockText(e.target.value)};
+$('seek').onchange=e=>{held.seek=perf();cmd('seek',+e.target.value)};
+setInterval(tick,500);onMedia(null);
+
+// Inside the Android app: start or stop this phone's playing
+if(window.Duo){const b=$('here');$('phoneonly').hidden=false;const show=()=>{b.textContent=Duo.playing()?'Stop on this phone':'Play on this phone';$('bg').setAttribute('aria-checked',Duo.background())};
+  $('bg').onclick=()=>{Duo.setBackground(!Duo.background());show()};
+  b.onclick=()=>{Duo.toggle();setTimeout(show,300)};show();setInterval(show,1000)}
+
+function onAudio(b){
+  const h=new Float64Array(b.slice(0,24)), pcm=new Int16Array(b,24), n=pcm.length/2, idx=h[0];
+  epoch=h[1];
+  delay=h[2];
+  if(idx<head-SR){head=idx;rp=null}                       // laptop app restarted
+  for(let i=Math.max(head,idx-N);i<idx;i++){L[i&M]=0;R[i&M]=0}  // dropped packets -> silence
+  for(let i=0;i<n;i++){const k=(idx+i)&M;L[k]=pcm[2*i]/32768;R[k]=pcm[2*i+1]/32768}
+  head=idx+n;
+}
+function onPong(d){
+  const t=perf(); pings.push({rtt:t-d.c,off:d.s-(t+d.c)/2}); if(pings.length>40)pings.shift();
+  clock=pings.reduce((a,b)=>b.rtt<a.rtt?b:a);             // least-delayed sample is the most accurate
+}
+function connect(){
+  ws=new WebSocket('ws://'+location.host+'/ws'+location.search); ws.binaryType='arraybuffer';
+  pings=[]; let burst=0;
+  const ping=()=>{if(ws.readyState===1)ws.send(JSON.stringify({t:'ping',c:perf()}))};
+  const mine=ws; let timer;
+  ws.onopen=()=>{if(PC)return;say('Syncing…');send({t:'hello',trim:+(localStorage.trim||0)});
+    (function loop(){if(mine!==ws||mine.readyState!==1)return;ping();timer=setTimeout(loop,burst++<20?60:700)})()};
+  ws.onmessage=e=>{ if(typeof e.data!=='string')return onAudio(e.data);
+    const d=JSON.parse(e.data); if(d.t==='pong')onPong(d); else if(d.t==='state')onState(d); else if(d.t==='off')setOff(); else if(d.t==='replaced'){stop();say('Now playing through the app. You can close this page.')} else if(d.t==='cal')onCal(d); else if(d.t==='media')onMedia(d.now)};
+  ws.onclose=()=>{clearTimeout(timer);calibrating=false;if(mine!==ws||asleep)return;$('cal').disabled=true;
+    if(!running&&!PC)return;
+    const starting=startedAt&&perf()-startedAt<25000;
+    if(startedAt&&!starting){startedAt=0;setOff();say('It did not start. Try again, or open DuoSpeaker from the Start menu.')}
+    if(!isOff&&!starting){$('power').disabled=true;say('Lost the laptop app. Reconnecting…')}
+    setTimeout(()=>{if(mine===ws)connect()},isOff&&!starting?3000:1000)};
+}
+// When will context time `c` leave the speaker, in performance.now() ms?
+function speakerTime(c){
+  let raw; const ts=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();
+  const lag=ts?ctx.currentTime-(ts.contextTime+(perf()-ts.performanceTime)/1000):-1;
+  if(ts&&ts.contextTime>0&&lag>-.02&&lag<.6) raw=ts.performanceTime-ts.contextTime*1000;
+  else raw=perf()-ctx.currentTime*1000+(ctx.outputLatency||ctx.baseLatency||0)*1000;
+  // Android misreports its latency by >100 ms for ~200 ms at a time; a median over ~4 s ignores that.
+  maps.push(raw); if(maps.length>200)maps.shift();
+  const m=Float64Array.from(maps).sort()[maps.length>>1];
+  if(ctxMap===null||Math.abs(m-ctxMap)>20)ctxMap=m; else ctxMap+=(m-ctxMap)*.04;
+  return ctxMap+c*1000;
+}
+function render(e){
+  const l=e.outputBuffer.getChannelData(0), r=e.outputBuffer.getChannelData(1), n=l.length, step=SR/ctx.sampleRate;
+  if(epoch===null||!clock){l.fill(0);r.fill(0);return}
+  const heard=speakerTime(e.playbackTime)+clock.off+trim;  // laptop clock, ms
+  const target=(heard/1000-delay-epoch)*SR;
+  if(rp===null)rp=target;
+  let d=target-rp;
+  if(Math.abs(d)>.03*SR){rp=target;d=0;err=0;jumps++}
+  err+=(d-err)*.1;
+  const rate=step*(1+Math.max(-.004,Math.min(.004,err/SR/1.5)));
+  let miss=0;
+  for(let i=0;i<n;i++,rp+=rate){
+    const k=Math.floor(rp), f=rp-k;
+    if(k+1>=head||k<head-N+SR||k<0){l[i]=r[i]=0;miss++;continue}
+    const a=k&M,b=(k+1)&M; l[i]=L[a]*(1-f)+L[b]*f; r[i]=R[a]*(1-f)+R[b]*f;
+  }
+  if(miss){under++;latest=perf()}
+}
+async function start(){
+  ctx=new (window.AudioContext||webkitAudioContext)({sampleRate:SR,latencyHint:'interactive'});
+  // ScriptProcessor, not AudioWorklet: worklets are blocked on plain-http LAN pages.
+  node=ctx.createScriptProcessor(1024,1,2); node.onaudioprocess=render; node.connect(ctx.destination);
+  $('awake').play().catch(()=>{}); await ctx.resume(); running=true; connect(); $('go').textContent='Stop';
+}
+function stop(){running=false;ws.close();ctx.close();$('awake').pause();rp=null;ctxMap=null;maps=[];epoch=null;head=0;clock=null;
+  $('go').textContent='Start';$('detail').textContent='';say('Stopped.')}
+$('go').onclick=()=>running?stop():start().catch(e=>say('Could not start audio: '+e.message));
+$('cal').onclick=()=>send({t:'cal'});
+function onCal(d){latest=0;
+  if(d.error)return hold(d.error);
+  hold('Phone was '+Math.abs(d.late_ms)+' ms '+(d.late_ms>0?'late':'early')+'. Corrected.')}
+let holdUntil=0; function hold(t){say(t);holdUntil=perf()+7000}
+document.addEventListener('visibilitychange',()=>{if(running&&!document.hidden){ctx.resume();$('awake').play().catch(()=>{})}});
+window.stats=()=>({errMs:err/SR*1000,under,jumps,rtt:clock&&clock.rtt,off:clock&&clock.off,spareMs:(head-rp)/SR*1000,trim,rate:ctx&&ctx.sampleRate,outLat:ctx&&ctx.outputLatency});
+setInterval(()=>{ if(!running||!ws||ws.readyState!==1||!clock)return;
+  const s=stats(); $('detail').textContent=`${Math.round(s.spareMs)} ms spare · network ${s.rtt.toFixed(0)} ms`;
+  const text=latest&&perf()-latest<3000?'Sound is arriving late. Raise the buffer.':'Playing in sync with the laptop.';
+  send({t:'status',text:ctx.state==='running'?text:'Paused. Tap the page on the phone.'});
+  if(!calibrating&&perf()>=holdUntil)say(last&&last.muted?MUTED:text);
+},1000);
+if(PC){say('Connecting…');connect()}
+if(APP)document.addEventListener('visibilitychange',()=>{if(document.hidden){asleep=true;ws.close()}else if(asleep){asleep=false;connect()}});
+</script></body></html>
